@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { firstValueFrom } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CampaignApiService } from '../../../../core/services/campaign-api.service';
+import { QrBatchDownloadService } from '../../../qr/services/qr-batch-download.service';
 import { CampaignStats, Page, problemMessage } from '../../../../core/models/api.models';
 import { ListQueryState } from '../../../../core/utils/list-query-state';
 import {
@@ -117,6 +119,16 @@ const QR_PAGE_SIZE = 5;
 
         @switch (activeTab()) {
           @case ('qrs') {
+            <div class="qr-batch-bar">
+              <span class="qr-batch-note" role="status">{{ zipNote() }}</span>
+              <button
+                type="button"
+                class="qr-batch-btn"
+                [disabled]="zipBusy() || totalLinked() === 0"
+                (click)="downloadAllQrs()">
+                {{ zipBusy() ? 'Generando ZIP…' : '↓ Descargar todos (ZIP)' }}
+              </button>
+            </div>
             <app-data-table
               [query]="list"
               [rows]="linkedQrs()"
@@ -182,6 +194,7 @@ const QR_PAGE_SIZE = 5;
 })
 export class CampaignDetailComponent {
   private readonly campaignApi = inject(CampaignApiService);
+  private readonly qrBatch = inject(QrBatchDownloadService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -214,6 +227,8 @@ export class CampaignDetailComponent {
   protected readonly notFound = signal(false);
   protected readonly error = signal('');
   protected readonly confirmDelete = signal(false);
+  protected readonly zipBusy = signal(false);
+  protected readonly zipNote = signal('');
 
   protected readonly list = new ListQueryState({
     reload: () => this.loadQrs(),
@@ -248,6 +263,27 @@ export class CampaignDetailComponent {
   }
 
   protected readonly qrRowLink = (qr: QrItem): unknown[] => ['/qr', qr.id];
+
+  protected async downloadAllQrs(): Promise<void> {
+    if (this.zipBusy()) {
+      return;
+    }
+    this.zipBusy.set(true);
+    this.zipNote.set('Generando ZIP…');
+    try {
+      const qrs = await firstValueFrom(this.campaignApi.linkedQrs(this.id));
+      const result = await this.qrBatch.downloadZip(this.campaign()?.name ?? 'campana', qrs);
+      this.zipNote.set(
+        result.generated === 0
+          ? 'No se pudo generar ningun codigo.'
+          : `${result.generated} codigos listos${result.failed ? ` (${result.failed} sin datos)` : ''}.`,
+      );
+    } catch {
+      this.zipNote.set('Error al generar el ZIP.');
+    } finally {
+      this.zipBusy.set(false);
+    }
+  }
 
   protected unlinkQr(qrId: string): void {
     this.error.set('');
