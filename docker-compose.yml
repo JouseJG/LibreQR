@@ -14,7 +14,7 @@ services:
     ports:
       - "27017:27017"
     volumes:
-      - mongo-data:/data/db
+      - libreqr-mongo-data:/data/db
       - ./backend/src/main/resources/mongo/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Usuario root del arranque para comprobar que MongoDB responde.
@@ -51,7 +51,7 @@ services:
   
   frontend:
     build: ./frontend
-    container_name: vozlab-frontend
+    container_name: libreqr-front
     restart: unless-stopped
     expose:
       - "80"
@@ -64,7 +64,7 @@ services:
 # Volumen persistente: la base de datos sobrevive a `docker compose down`
 # (solo se pierde con `docker compose down -v`).
 volumes:
-  mongo-data:
+  libreqr-mongo-data:
 
 networks:
   libreqr-net:
