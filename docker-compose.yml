@@ -54,7 +54,7 @@ services:
     container_name: libreqr-front
     restart: unless-stopped
     expose:
-      - "${FRONTEND_PORT"
+      - "${FRONTEND_PORT}"
     depends_on:
       backend:
         condition: service_started
